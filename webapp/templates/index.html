@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>License Plate SNN ANPR</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .container { max-width: 700px; margin: 0 auto; }
+    #progress-bar {
+      width: 100%; background: #eee; border-radius: 4px; height: 20px; margin-top: 10px;
+    }
+    #progress-fill {
+      height: 100%; width: 0%; background: #4caf50; border-radius: 4px; transition: width 0.3s;
+    }
+    #status { margin-top: 8px; font-size: 0.9rem; }
+    #video-container { margin-top: 20px; display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h2>Automatic Number Plate Recognition (YOLOv8 + SNN)</h2>
+
+  <form id="upload-form">
+    <input type="file" name="video" accept="video/*" required>
+    <button type="submit">Upload & Process</button>
+  </form>
+
+  <div id="progress-bar">
+    <div id="progress-fill"></div>
+  </div>
+  <div id="status">Idle</div>
+  <div id="error" style="color:red;"></div>
+
+  <div id="video-container">
+    <h3>Processed Video</h3>
+    <video id="result-video" width="640" height="360" controls></video>
+  </div>
+</div>
+
+<script>
+  const form = document.getElementById('upload-form');
+  const progressFill = document.getElementById('progress-fill');
+  const statusEl = document.getElementById('status');
+  const errorEl = document.getElementById('error');
+  const videoContainer = document.getElementById('video-container');
+  const resultVideo = document.getElementById('result-video');
+
+  let pollInterval = null;
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    errorEl.textContent = '';
+    videoContainer.style.display = 'none';
+    resultVideo.src = '';
+
+    const formData = new FormData(form);
+    statusEl.textContent = 'Uploading...';
+    progressFill.style.width = '0%';
+
+    fetch('/upload', {
+      method: 'POST',
+      body: formData
+    }).then(res => res.json())
+      .then(data => {
+        if (data.error) {
+          errorEl.textContent = data.error;
+          statusEl.textContent = 'Error';
+          return;
+        }
+        statusEl.textContent = data.message || 'Processing started...';
+        // start polling
+        if (pollInterval) clearInterval(pollInterval);
+        pollInterval = setInterval(checkProgress, 1000);
+      })
+      .catch(err => {
+        console.error(err);
+        errorEl.textContent = 'Upload failed.';
+        statusEl.textContent = 'Error';
+      });
+  });
+
+  function checkProgress() {
+    fetch('/progress')
+      .then(res => res.json())
+      .then(data => {
+        progressFill.style.width = (data.progress || 0) + '%';
+        statusEl.textContent = data.status || '';
+        if (data.error) {
+          errorEl.textContent = data.error;
+        }
+        if (data.completed) {
+          clearInterval(pollInterval);
+          if (data.video_path) {
+            // served via /static/<path>
+            resultVideo.src = '/static/' + data.video_path;
+            videoContainer.style.display = 'block';
+          }
+        }
+      })
+      .catch(err => {
+        console.error(err);
+      });
+  }
+</script>
+</body>
+</html>

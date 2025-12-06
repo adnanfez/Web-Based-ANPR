@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>License Plate Detection</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            text-align: center;
+        }
+        .container {
+            background-color: #f5f5f5;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        .upload-form {
+            margin: 20px 0;
+        }
+        .progress-container {
+            width: 80%;
+            margin: 20px auto;
+            background: #ddd;
+            border-radius: 8px;
+        }
+        .progress-bar {
+            width: 0%;
+            height: 30px;
+            background: #4CAF50;
+            border-radius: 8px;
+            transition: width 0.5s ease-in-out;
+            position: relative;
+        }
+        .progress-text {
+            position: absolute;
+            width: 100%;
+            line-height: 30px;
+            color: white;
+            font-weight: bold;
+        }
+        .status-message {
+            margin: 10px 0;
+            font-style: italic;
+        }
+        .result-container {
+            margin-top: 20px;
+            display: none;
+        }
+        .video-player {
+            max-width: 100%;
+            margin: 20px auto;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .error-message {
+            color: #f44336;
+            margin: 10px 0;
+            display: none;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        input[type="file"] {
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Automatic License Plate Recognition</h1>
+        
+        <div class="upload-form">
+            <form id="uploadForm">
+                <input type="file" name="video" accept="video/*" required>
+                <button type="submit">Upload & Process</button>
+            </form>
+        </div>
+
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-bar" id="progressBar">
+                <div class="progress-text">0%</div>
+            </div>
+            <div class="status-message" id="statusMessage"></div>
+        </div>
+
+        <div class="error-message" id="errorMessage"></div>
+
+        <div class="result-container" id="resultContainer">
+            <h3>Processing Complete! ✅</h3>
+            <div class="video-player">
+                <video id="outputVideo" controls width="100%">
+                    Your browser does not support the video tag.
+                </video>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const uploadForm = document.getElementById('uploadForm');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressBar = document.getElementById('progressBar');
+        const progressText = progressBar.querySelector('.progress-text');
+        const statusMessage = document.getElementById('statusMessage');
+        const errorMessage = document.getElementById('errorMessage');
+        const resultContainer = document.getElementById('resultContainer');
+        const outputVideo = document.getElementById('outputVideo');
+
+        uploadForm.onsubmit = async (e) => {
+            e.preventDefault();
+            
+            // Reset UI
+            progressBar.style.width = '0%';
+            progressText.textContent = '0%';
+            errorMessage.style.display = 'none';
+            resultContainer.style.display = 'none';
+            progressContainer.style.display = 'block';
+
+            try {
+                // Upload video
+                const formData = new FormData(uploadForm);
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Upload failed');
+                }
+
+                // Start progress polling
+                const checkProgress = setInterval(async () => {
+                    try {
+                        const progressResponse = await fetch('/progress');
+                        const data = await progressResponse.json();
+                        
+                        // Update progress bar
+                        progressBar.style.width = `${data.progress}%`;
+                        progressText.textContent = `${data.progress}%`;
+                        
+                        // Update status message if available
+                        if (data.status) {
+                            statusMessage.textContent = data.status;
+                        }
+
+                        // Handle completion
+                        if (data.completed) {
+                            clearInterval(checkProgress);
+                            
+                            // Show result container with video
+                            resultContainer.style.display = 'block';
+                            outputVideo.src = `/static/${data.video_path}`;
+                            outputVideo.load();
+                        }
+
+                        // Handle errors
+                        if (data.error) {
+                            clearInterval(checkProgress);
+                            throw new Error(data.error);
+                        }
+                    } catch (error) {
+                        clearInterval(checkProgress);
+                        throw error;
+                    }
+                }, 1000);
+
+            } catch (error) {
+                errorMessage.textContent = `Error: ${error.message}`;
+                errorMessage.style.display = 'block';
+                progressContainer.style.display = 'none';
+            }
+        };
+    </script>
+</body>
+</html>

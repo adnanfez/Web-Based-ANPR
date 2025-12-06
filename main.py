@@ -1,5 +1,6 @@
 from ultralytics import YOLO
 import cv2
+import torch.serialization
 
 import util
 from sort.sort import *
@@ -10,12 +11,15 @@ results = {}
 
 mot_tracker = Sort()
 
+# Add safe globals for model loading
+torch.serialization.add_safe_globals(['ultralytics.nn.tasks.DetectionModel'])
+
 # load models
 coco_model = YOLO('yolov8n.pt')
 license_plate_detector = YOLO('license_plate_detector.pt')
 
 # load video
-cap = cv2.VideoCapture('./sample.mp4')
+cap = cv2.VideoCapture(r"C:\Users\hp Zbook\Downloads\License Plate Detection Test.mp4")
 
 vehicles = [2, 3, 5, 7]
 

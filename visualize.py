@@ -27,8 +27,12 @@ def draw_border(img, top_left, bottom_right, color=(0, 255, 0), thickness=10, li
 results = pd.read_csv('./test_interpolated.csv')
 
 # load video
-video_path = 'sample.mp4'
+video_path = r"C:\Users\hp Zbook\Downloads\License Plate Detection Test.mp4"
 cap = cv2.VideoCapture(video_path)
+
+if not cap.isOpened():
+    print(f"Error: Could not open video file at {video_path}")
+    exit(1)
 
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')  # Specify the codec
 fps = cap.get(cv2.CAP_PROP_FPS)
@@ -45,6 +49,9 @@ for car_id in np.unique(results['car_id']):
     cap.set(cv2.CAP_PROP_POS_FRAMES, results[(results['car_id'] == car_id) &
                                              (results['license_number_score'] == max_)]['frame_nmr'].iloc[0])
     ret, frame = cap.read()
+    if not ret or frame is None:
+        print(f"Failed to read frame for car_id {car_id}")
+        continue
 
     x1, y1, x2, y2 = ast.literal_eval(results[(results['car_id'] == car_id) &
                                               (results['license_number_score'] == max_)]['license_plate_bbox'].iloc[0].replace('[ ', '[').replace('   ', ' ').replace('  ', ' ').replace(' ', ','))
@@ -99,7 +106,7 @@ while ret:
                             (int((car_x2 + car_x1 - text_width) / 2), int(car_y1 - H - 250 + (text_height / 2))),
                             cv2.FONT_HERSHEY_SIMPLEX,
                             4.3,
-                            (0, 0, 0),
+                            (0,255,0),
                             17)
 
             except:
@@ -108,8 +115,16 @@ while ret:
         out.write(frame)
         frame = cv2.resize(frame, (1280, 720))
 
-        # cv2.imshow('frame', frame)
-        # cv2.waitKey(0)
+        cv2.imshow('License Plate Detection', frame)
+        # Press 'q' to quit, or any other key to advance to next frame
+        key = cv2.waitKey(1) & 0xFF
+        if key == ord('q'):
+            break
+
+# Release resources
+cap.release()
+out.release()
+cv2.destroyAllWindows()
 
 out.release()
 cap.release()

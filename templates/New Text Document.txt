@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>License Plate Recognition</title>
+  <style>
+    body { font-family: Arial; text-align: center; background-color: #f4f4f4; }
+    .box { margin: 50px auto; padding: 30px; background: #fff; border-radius: 10px; width: 60%; box-shadow: 0 0 10px #ccc; }
+    video { width: 80%; margin-top: 20px; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Automatic License Plate Recognition</h2>
+    <form id="uploadForm" enctype="multipart/form-data">
+      <input type="file" name="video" accept="video/*" required>
+      <button type="submit">Upload & Process</button>
+    </form>
+    <div id="result"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('uploadForm');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(form);
+      document.getElementById('result').innerHTML = "Processing video...";
+      const response = await fetch('/upload', { method: 'POST', body: formData });
+      const data = await response.json();
+      if (data.error) {
+        document.getElementById('result').innerHTML = `<p style='color:red;'>${data.error}</p>`;
+      } else {
+        document.getElementById('result').innerHTML = `
+          <h3>${data.message}</h3>
+          <video controls src="${data.video_url}"></video><br>
+          <a href="${data.csv_url}" download>Download CSV</a> |
+          <a href="${data.json_url}" download>Download JSON</a>
+        `;
+      }
+    });
+  </script>
+</body>
+</html>
